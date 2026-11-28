@@ -39,6 +39,7 @@ const TARGETS = [
   "REPORT_PLUGIN",
   "ARTICLE",
   "BUILD",
+  "WEBHOOK",
 ];
 
 function outcomeVariant(outcome) {
