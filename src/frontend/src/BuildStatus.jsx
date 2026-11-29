@@ -12,6 +12,7 @@ import {
   Circle,
   Clock,
   RefreshCw,
+  Shuffle,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -23,6 +24,20 @@ const LABELS = {
   QUEUED: "Queued",
   CANCELLED: "Cancelled",
 };
+
+/** Another build of the same commit on the same branch got the opposite result. */
+export function InconsistentMark() {
+  return (
+    <Shuffle
+      className="build-inconsistent"
+      size={14}
+      role="img"
+      aria-label="Inconsistent results"
+    >
+      <title>Inconsistent results</title>
+    </Shuffle>
+  );
+}
 
 /** Thumbs up for a passing build, thumbs down for a failing one, a spinner while it runs. */
 export default function BuildStatus({ status }) {

@@ -18,7 +18,7 @@ import { Badge } from "./components/ui/badge";
 import { Card, CardContent } from "./components/ui/card";
 import PageHeader from "./components/layout/PageHeader";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
-import BuildStatus from "./BuildStatus";
+import BuildStatus, { InconsistentMark } from "./BuildStatus";
 import ProjectCommits from "./ProjectCommits";
 import {
   buildPath,
@@ -315,6 +315,7 @@ export default function ProjectBuilds({
                                   aria-label="Pinned"
                                 />
                               )}
+                              {b.inconsistent && <InconsistentMark />}
                             </td>
                             <td className="build-branch">
                               {b.branch || "—"}

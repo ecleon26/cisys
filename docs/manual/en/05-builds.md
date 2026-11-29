@@ -42,6 +42,8 @@ Admins, the project's creator and whoever started a build can cancel it while it
 
 Project members and admins can run a finished build again with the re-run button on its build page. The new build is a manual build of the same branch and commit, with the project's current resolved credential, and the page opens it. The rerun snapshots the credential like a new build: the team's stored token when one is set, otherwise the environment reference. The branch's newer commits are not built. Re-running returns HTTP 409 for a build that is still queued or running, a pull request build, a build that never recorded a commit, and a build of a repository URL the project no longer uses. When the commit is no longer reachable on the branch, the new build fails at checkout.
 
+A build that passed or failed is marked with inconsistent results when another build of the same commit on the same branch got the opposite result. The marker shows in the build list and on the build page; the cause can be the tests or something outside the commit, such as a credential or an image.
+
 ## Automatic builds
 
 **Automatic builds** are one global setting for the whole instance, not a per-project option; only an admin can change them. They are on by default. cisys then polls each project's repository on a timer with plain Git and queues a build for a new commit. It needs no push hook and no provider API, so GitHub, GitLab, self-hosted and private repositories all work the same way, and no provider needs to reach cisys.

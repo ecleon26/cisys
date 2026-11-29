@@ -25,7 +25,7 @@ import {
   CardContent,
 } from "./components/ui/card";
 import PageHeader from "./components/layout/PageHeader";
-import BuildStatus from "./BuildStatus";
+import BuildStatus, { InconsistentMark } from "./BuildStatus";
 import BuildComments from "./BuildComments";
 import BuildReports from "./BuildReports";
 import BuildArtifacts from "./BuildArtifacts";
@@ -270,6 +270,7 @@ export default function ProjectBuild({
           <CardTitle className="build-title">
             <BuildStatus status={build.status} />
             <span>{build.status}</span>
+            {build.inconsistent && <InconsistentMark />}
           </CardTitle>
           <CardDescription>
             {branch ? `${name} · ${branch}` : name}

@@ -30,6 +30,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /** Lists, starts, cancels and pins a project's builds. */
 @Path("/api/projects/{projectId}/builds")
@@ -72,13 +73,18 @@ public class BuildResource {
       @JsonInclude(JsonInclude.Include.NON_NULL) String triggerActor,
       @JsonInclude(JsonInclude.Include.NON_NULL) String pullRequestProvider,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer pullRequest,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String workflow) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) String workflow,
+      boolean inconsistent) {}
 
   private BuildResponse response(Build build) {
     return response(build, false);
   }
 
   private BuildResponse response(Build build, boolean withWorkflow) {
+    return response(build, withWorkflow, Build.inconsistent(build.projectId, List.of(build)));
+  }
+
+  private BuildResponse response(Build build, boolean withWorkflow, Set<Long> inconsistent) {
     boolean admin = identity.hasRole("admin");
     return new BuildResponse(
         build.id,
@@ -102,16 +108,18 @@ public class BuildResource {
         build.triggerActor,
         build.pullRequestProvider,
         build.pullRequest,
-        withWorkflow ? build.workflow : null);
+        withWorkflow ? build.workflow : null,
+        inconsistent.contains(build.id));
   }
 
   /** The project's 50 newest builds. */
   @GET
   public List<BuildResponse> list(@PathParam("projectId") Long id) {
     access.visible(id);
-    return Build.<Build>find("projectId = ?1 order by number desc", id).page(0, 50).list().stream()
-        .map(this::response)
-        .toList();
+    List<Build> builds =
+        Build.<Build>find("projectId = ?1 order by number desc", id).page(0, 50).list();
+    Set<Long> inconsistent = Build.inconsistent(id, builds);
+    return builds.stream().map(b -> response(b, false, inconsistent)).toList();
   }
 
   /** One build of the project. */

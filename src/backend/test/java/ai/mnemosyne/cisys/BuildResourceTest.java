@@ -392,6 +392,46 @@ class BuildResourceTest {
   @Test
   @TestSecurity(user = "member", roles = "member")
   @JwtSecurity(claims = @Claim(key = "sub", value = "other-id"))
+  void buildsOfACommitWithBothResultsAreInconsistent() {
+    Long projectId = project(false);
+    Long failed = build(projectId, "FAILED");
+    Long passed = build(projectId, "PASSED");
+    Long other = build(projectId, "PASSED");
+    QuarkusTransaction.requiringNew()
+        .run(() -> {
+          Build.update("revision = ?1 where id in ?2", "b".repeat(40), List.of(failed, passed));
+          Build.update("revision = ?1 where id = ?2", "c".repeat(40), other);
+        });
+    String page =
+        "/api/project-pages/"
+            + QuarkusTransaction.requiringNew()
+                .call(() -> Project.<Project>findById(projectId).name);
+    given()
+        .get(page)
+        .then()
+        .statusCode(200)
+        .body(
+            "builds.find { it.id == " + failed + " }.inconsistent",
+            equalTo(true),
+            "builds.find { it.id == " + passed + " }.inconsistent",
+            equalTo(true),
+            "builds.find { it.id == " + other + " }.inconsistent",
+            equalTo(false));
+    given()
+        .get(page + "/builds/" + failed)
+        .then()
+        .statusCode(200)
+        .body("inconsistent", equalTo(true));
+    given()
+        .get("/api/projects/" + projectId + "/builds/" + other)
+        .then()
+        .statusCode(200)
+        .body("inconsistent", equalTo(false));
+  }
+
+  @Test
+  @TestSecurity(user = "member", roles = "member")
+  @JwtSecurity(claims = @Claim(key = "sub", value = "other-id"))
   void buildHistoryReturnsTheStoredPullRequestIdentity() {
     Long projectId = project(false);
     Long buildId =

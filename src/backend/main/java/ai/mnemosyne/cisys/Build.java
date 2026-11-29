@@ -14,6 +14,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** A build. Its log is a large object in the unmapped logoid column, see {@link BuildLogs}. */
 @Entity
@@ -124,5 +128,46 @@ public class Build extends PanacheEntity {
                 .setParameter(1, projectId)
                 .getSingleResult())
         .longValue();
+  }
+
+  /**
+   * The builds among {@code builds} whose commit has both passed and failed builds on the same
+   * branch, by id. One query for the whole list.
+   */
+  @SuppressWarnings("unchecked")
+  static Set<Long> inconsistent(Long projectId, Collection<Build> builds) {
+    Set<String> revisions = new HashSet<>();
+    for (Build b : builds) {
+      if (b.isFinished() && b.revision != null && b.branch != null) {
+        revisions.add(b.revision);
+      }
+    }
+    Set<Long> result = new HashSet<>();
+    if (revisions.isEmpty()) {
+      return result;
+    }
+    List<Object[]> rows =
+        getEntityManager()
+            .createNativeQuery(
+                "select branch, revision from build where projectid = :p and revision in (:r)"
+                    + " and branch is not null and status in ('PASSED', 'FAILED')"
+                    + " group by branch, revision having count(distinct status) = 2")
+            .setParameter("p", projectId)
+            .setParameter("r", revisions)
+            .getResultList();
+    Set<String> keys = new HashSet<>();
+    for (Object[] row : rows) {
+      keys.add(row[0] + " " + row[1]);
+    }
+    for (Build b : builds) {
+      if (b.isFinished() && keys.contains(b.branch + " " + b.revision)) {
+        result.add(b.id);
+      }
+    }
+    return result;
+  }
+
+  boolean isFinished() {
+    return status == Status.PASSED || status == Status.FAILED;
   }
 }

@@ -460,6 +460,12 @@ body {
   text-decoration: underline;
   text-underline-offset: 0.2rem;
 }
+.build-inconsistent {
+  display: inline;
+  margin-inline-start: 0.35rem;
+  vertical-align: -2px;
+  color: var(--muted-foreground);
+}
 .build-pin {
   display: inline;
   margin-inline-start: 0.35rem;
@@ -1102,7 +1108,7 @@ body {
   width: 100%;
   justify-content: flex-start;
   gap: 0.25rem;
-  padding: 0 0 0 0.5rem;
+  padding: 0;
   background: transparent;
   border-radius: 0;
   border-bottom: 1px solid var(--card-border);

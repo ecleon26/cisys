@@ -26,6 +26,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -86,7 +87,8 @@ public class ProjectPageResource {
           String workflow,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          String dockerfile) {}
+          String dockerfile,
+      boolean inconsistent) {}
 
   /** A project and its newest builds. */
   public record ProjectPage(ProjectInfo project, List<PageBuild> builds) {}
@@ -105,9 +107,18 @@ public class ProjectPageResource {
                 .list();
     // Pin/unpin authority: Project LEAD and Global ADMIN, whatever the caller may see.
     boolean canPin = access.canPin(p);
+    Set<Long> inconsistent = Build.inconsistent(p.id, rows);
     List<PageBuild> builds =
         rows.stream()
-            .map(b -> pageBuild(b, canPin, access.canCancel(p, b), false, false, false))
+            .map(b ->
+                pageBuild(
+                    b,
+                    canPin,
+                    access.canCancel(p, b),
+                    false,
+                    false,
+                    false,
+                    inconsistent.contains(b.id)))
             .toList();
     return new ProjectPage(
         new ProjectInfo(p.id, p.name, p.repositoryUrl, p.privateRepository), builds);
@@ -131,7 +142,8 @@ public class ProjectPageResource {
         access.canCancel(p, b),
         access.canRerun(p, b),
         access.canComment(p),
-        true);
+        true,
+        Build.inconsistent(p.id, List.of(b)).contains(b.id));
   }
 
   /** The build's comments, newest first. Visibility matches the build page. */
@@ -249,7 +261,8 @@ public class ProjectPageResource {
       boolean canCancel,
       boolean canRerun,
       boolean canComment,
-      boolean withWorkflow) {
+      boolean withWorkflow,
+      boolean inconsistent) {
     return new PageBuild(
         b.id,
         b.number,
@@ -272,7 +285,8 @@ public class ProjectPageResource {
         b.pullRequestProvider,
         b.pullRequest,
         withWorkflow ? b.workflow : null,
-        withWorkflow ? b.dockerfile : null);
+        withWorkflow ? b.dockerfile : null,
+        inconsistent);
   }
 
   /**
