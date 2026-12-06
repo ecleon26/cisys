@@ -41,6 +41,11 @@ public abstract class ExecuteReport implements ReportType {
   static final List<String> INHERITED = List.of("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR");
 
   @Override
+  public boolean runsOnHost() {
+    return true;
+  }
+
+  @Override
   public Report run(Context context) throws IOException, InterruptedException {
     ProcessBuilder builder =
         new ProcessBuilder(command(context))

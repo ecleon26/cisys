@@ -117,8 +117,7 @@ class ReportPluginTest {
                         checkout, null, Map.of("name", "/no/such"), Map.of("tool", "ls"))));
   }
 
-  @Test
-  void adminVariablesReachTheReport() {
+  private void setUpEcho() {
     QuarkusTransaction.requiringNew()
         .run(() -> {
           ReportPlugin p = new ReportPlugin();
@@ -127,23 +126,29 @@ class ReportPluginTest {
           p.variables = "tool=echo\nignored line";
           p.persist();
         });
-    Long buildId =
-        QuarkusTransaction.requiringNew()
-            .call(() -> {
-              Project p = new Project();
-              p.name = "Plugin-" + java.util.UUID.randomUUID();
-              p.repositoryUrl = "https://github.com/octocat/plugin.git";
-              p.ownerSubject = "owner-id";
-              p.persist();
-              Build b = new Build();
-              b.projectId = p.id;
-              b.number = Build.nextNumber(p.id);
-              b.status = Build.Status.PASSED;
-              b.branch = "main";
-              b.requestedBy = "owner-id";
-              b.persist();
-              return b.id;
-            });
+  }
+
+  private Long build() {
+    return QuarkusTransaction.requiringNew()
+        .call(() -> {
+          Project p = new Project();
+          String n = java.util.UUID.randomUUID().toString();
+          p.name = "Plugin-" + n;
+          p.repositoryUrl = "https://github.com/octocat/plugin-" + n + ".git";
+          p.ownerSubject = "owner-id";
+          p.persist();
+          Build b = new Build();
+          b.projectId = p.id;
+          b.number = Build.nextNumber(p.id);
+          b.status = Build.Status.PASSED;
+          b.branch = "main";
+          b.requestedBy = "owner-id";
+          b.persist();
+          return b.id;
+        });
+  }
+
+  private List<String> runEcho(Long buildId, boolean pullRequest) {
     List<String> log = new ArrayList<>();
     runner.runReports(
         buildId,
@@ -161,11 +166,40 @@ class ReportPluginTest {
                 - name: Hi
             """),
         checkout,
+        pullRequest,
         log::add);
-    assertEquals(List.of("Report Hi done"), log);
+    return log;
+  }
+
+  private long stored(Long buildId) {
+    return QuarkusTransaction.requiringNew().call(() -> BuildReport.count("buildId", buildId));
+  }
+
+  @Test
+  void adminVariablesReachTheReport() {
+    setUpEcho();
+    Long buildId = build();
+    assertEquals(List.of("Report Hi done"), runEcho(buildId, false));
     List<BuildReport> stored =
         QuarkusTransaction.requiringNew().call(() -> BuildReport.of(buildId));
     assertEquals(1, stored.size());
     assertEquals("Hi\n", stored.get(0).content);
+  }
+
+  @Test
+  void aHostReportNeedsAnAdminSetting() {
+    Long buildId = build();
+    assertEquals(
+        List.of("Report Hi skipped: an admin has not set up echo"), runEcho(buildId, false));
+    assertEquals(0L, stored(buildId));
+  }
+
+  @Test
+  void aPullRequestBuildRunsNoHostReport() {
+    setUpEcho();
+    Long buildId = build();
+    assertEquals(
+        List.of("Report Hi skipped: pull request builds do not run echo"), runEcho(buildId, true));
+    assertEquals(0L, stored(buildId));
   }
 }
