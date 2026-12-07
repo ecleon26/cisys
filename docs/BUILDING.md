@@ -121,7 +121,7 @@ If you prefer not to use Compose, run PostgreSQL and Keycloak yourself and point
 | :------------------ | :--------------------------------------- | :--------------------------------------------------- |
 | `KEYCLOAK_URL`      | `http://localhost:8180`                  | Keycloak base URL (the `cisys` realm is appended)    |
 | `CISYS_CORS_ORIGINS` | `http://localhost:5173,http://localhost:8180` | Comma-separated exact origins allowed by CORS; never use `*` |
-| `SESSION_INVALIDATE_ON_SHUTDOWN` | `true` | Signs all users out of the realm when cisys shuts down |
+| `SESSION_INVALIDATE_ON_SHUTDOWN` | `false` | Signs all users out of the realm, including other applications' users, when cisys shuts down |
 | `KEYCLOAK_ADMIN_CLIENT_ID` | `cisys-backend` | Keycloak service account used to sign users out |
 | `KEYCLOAK_ADMIN_CLIENT_SECRET` | `cisys` | Secret of that service account |
 | `STATS_CACHE_SECONDS` | `30` | How long the public front-page statistics are cached on the server |
@@ -129,6 +129,8 @@ If you prefer not to use Compose, run PostgreSQL and Keycloak yourself and point
 | `PUBLIC_RATE_LIMIT_REQUESTS` | `120` | Anonymous requests per client per window; `0` disables the limiter |
 | `PUBLIC_RATE_LIMIT_WINDOW_SECONDS` | `60` | Length of the anonymous rate-limit window |
 | `PUBLIC_RATE_LIMIT_MAX_CLIENTS` | `10000` | Upper bound on tracked client addresses |
+| `PROXY_ADDRESS_FORWARDING` | `false` | Takes the client address from `X-Forwarded-For`, behind a reverse proxy |
+| `TRUSTED_PROXIES` | not set | Comma-separated proxy addresses or CIDR ranges whose forwarded address is used |
 | `POLL_EVERY` | `60s` | How often automatic builds poll each project's repository |
 | `POLL_TICK` | `10s` | How often the timer checks whether the interval has elapsed |
 | `POLL_MAX_COMMITS` | `1000` | Safety net for commits queued per branch in one tick |
@@ -143,6 +145,8 @@ If you prefer not to use Compose, run PostgreSQL and Keycloak yourself and point
 | `CISYS_GIT_ALLOWED_PORTS` | `443`                              | Ports that may be used; keep `443` in the list       |
 | `CISYS_GIT_ALLOWED_NETWORKS` | not set                        | Private CIDR ranges that may be fetched, for a local server |
 | `CISYS_GIT_INSECURE_TLS_HOSTS` | not set                     | Hosts whose self-signed certificate is accepted      |
+
+A production build refuses to start while `DB_PASSWORD` or `KEYCLOAK_ADMIN_CLIENT_SECRET` is empty or still `cisys`, or while `PROXY_ADDRESS_FORWARDING` is on without `TRUSTED_PROXIES`. Development mode and tests keep the defaults.
 
 Team tokens are bound to their team id, and webhook secrets to their project id, with AES-256-GCM authenticated encryption. A public project never uses its team's token.
 

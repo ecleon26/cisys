@@ -36,7 +36,7 @@ public class SessionInvalidator {
   private static final Pattern ACCESS_TOKEN =
       Pattern.compile("\"access_token\"\\s*:\\s*\"([^\"]+)\"");
 
-  @ConfigProperty(name = "cisys.session.invalidate-on-shutdown", defaultValue = "true")
+  @ConfigProperty(name = "cisys.session.invalidate-on-shutdown", defaultValue = "false")
   boolean enabled;
 
   @ConfigProperty(name = "cisys.keycloak.url")

@@ -14,7 +14,7 @@ The default users installed by `contrib/keycloak/realm.json` in the development 
 * Lead: `lead` / `lead`
 * Admin: `admin` / `admin`
 
-The Keycloak admin console (<http://localhost:8180/admin>) uses `admin` / `admin`. The `cisys-backend` service account, which signs users out when cisys shuts down and manages users for the Users page, uses the secret `cisys` and needs the realm-management roles `manage-users`, `view-users` and `view-realm`. A realm imported before these roles were added to `contrib/keycloak/realm.json` needs them granted in the Keycloak admin console, or `make reset`. Replace all of these credentials before any shared deployment.
+The Keycloak admin console (<http://localhost:8180/admin>) uses `admin` / `admin`. The `cisys-backend` service account, which signs users out when cisys shuts down and manages users for the Users page, uses the secret `cisys` and needs the realm-management roles `manage-users`, `view-users` and `view-realm`. A realm imported before these roles were added to `contrib/keycloak/realm.json` needs them granted in the Keycloak admin console, or `make reset`. Replace all of these credentials before any shared deployment; a production build refuses to start with the database password or this secret still `cisys`. With `SESSION_INVALIDATE_ON_SHUTDOWN=true` the service account signs every user of the realm out when cisys stops, including users of other applications in the same realm; it is off by default.
 
 ### Role-to-endpoint mapping
 
@@ -246,7 +246,7 @@ The public project page, its builds, logs, branches and commit history, and the 
 * Signed-in visitors are not capped on this endpoint, so the build page keeps the complete log and the full download works as before. This assumes accounts are trusted; if registration is open, an account can be used to bypass the anonymous limits.
 * Anonymous requests to `/api/project-pages/**` (including branch discovery, which runs `git ls-remote`, and commit history, which reads the mirror) and `/api/stats/public` are counted per client address in a fixed window: `cisys.public.rate-limit.requests` per `cisys.public.rate-limit.window-seconds` (default 120 per 60 s). Exceeding it returns `429` with `Retry-After`. Signed-in callers are not counted.
 * The counter lives in this process: it resets on restart, is not shared between instances, and tracks at most `cisys.public.rate-limit.max-clients` addresses (`0` removes the bound). When that many live windows exist, one window is evicted and the new visitor admitted, so a flood of addresses cannot lock new visitors out, and purging and eviction stay constant-time per request.
-* Behind a reverse proxy, set `quarkus.http.proxy.proxy-address-forwarding=true` and set `quarkus.http.proxy.trusted-proxies` to the proxy's address or range. Otherwise every visitor shares the proxy's address and therefore one bucket.
+* Behind a reverse proxy, set `PROXY_ADDRESS_FORWARDING=true` and `TRUSTED_PROXIES` to the proxy's address or range. Otherwise every visitor shares the proxy's address and therefore one bucket. `X-Forwarded-For` from any other address is ignored; a production build refuses to start with forwarding on and no trusted proxies, since Quarkus would then trust the header from anyone.
 * The proxy must replace `X-Forwarded-For` with the client's address instead of appending to it (in nginx, `$remote_addr`, not `$proxy_add_x_forwarded_for`). Quarkus uses the left-most address, so an appended header lets a client choose its own address and evade the limit.
 
 ## TLS
