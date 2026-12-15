@@ -8,6 +8,7 @@
 
 package ai.mnemosyne.cisys;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Objects;
@@ -109,9 +110,16 @@ public class ProjectCredentials {
     return cipher.decrypt(team.tokenSecret, team.id);
   }
 
-  /** Finds the project's current team. Protected so tests can substitute a fake without a DB. */
+  /**
+   * Finds the project's current team. Protected so tests can substitute a fake without a DB. The
+   * lookup joins the caller's transaction or starts its own, because a build resolves its token on
+   * an executor thread that has neither a transaction nor a request context.
+   */
   protected Team team(Project project) {
-    return project == null || project.teamId == null ? null : Team.findById(project.teamId);
+    if (project == null || project.teamId == null) {
+      return null;
+    }
+    return QuarkusTransaction.joiningExisting().call(() -> Team.<Team>findById(project.teamId));
   }
 
   private byte[] teamSecret(Project project) {
