@@ -18,3 +18,5 @@
 [conduct]: https://github.com/mnemosyne-systems/cisys/blob/main/CODE_OF_CONDUCT.md
 [star]: https://github.com/mnemosyne-systems/cisys/stargazers
 [license]: https://www.eclipse.org/legal/epl-2.0/
+[releases]: https://github.com/mnemosyne-systems/cisys/releases
+[mandrel]: https://github.com/graalvm/mandrel

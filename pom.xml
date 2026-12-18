@@ -26,6 +26,12 @@
       <artifactId>org.eclipse.jgit</artifactId>
       <version>8.0.0.202612020050-r</version>
     </dependency>
+    <!-- Native image support for JGit; the JGit version above takes precedence. -->
+    <dependency>
+      <groupId>io.quarkiverse.jgit</groupId>
+      <artifactId>quarkus-jgit</artifactId>
+      <version>4.0.0</version>
+    </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-rest-jackson</artifactId>
@@ -38,6 +44,11 @@
       <groupId>io.quarkiverse.openpdf</groupId>
       <artifactId>quarkus-openpdf</artifactId>
       <version>4.0.1</version>
+    </dependency>
+    <!-- Java2D and ImageIO, for the report charts, in a native build. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-awt</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -247,6 +258,16 @@
     </plugins>
   </build>
   <profiles>
+    <!-- Builds target/cisys-<version>-runner with Mandrel in a container (podman or docker).
+         With a local GraalVM or Mandrel add -Dquarkus.native.container-build=false. -->
+    <profile>
+      <id>native</id>
+      <properties>
+        <quarkus.native.enabled>true</quarkus.native.enabled>
+        <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
+        <quarkus.native.container-build>true</quarkus.native.container-build>
+      </properties>
+    </profile>
     <profile>
       <id>manual-docs</id>
       <build>

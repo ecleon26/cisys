@@ -10,6 +10,7 @@ package ai.mnemosyne.cisys;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -57,6 +58,16 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * ({@code wait}). A build turns the workflow into a Containerfile, see {@link
  * #containerfile(String)}.
  */
+// Read by a YAML mapper of its own, so a native build needs the records registered.
+@RegisterForReflection(
+    targets = {
+      Workflow.class,
+      Workflow.Artifact.class,
+      Workflow.Variable.class,
+      Workflow.Dependency.class,
+      Workflow.Job.class,
+      Workflow.Step.class
+    })
 public record Workflow(
     String name,
     String container,

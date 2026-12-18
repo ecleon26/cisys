@@ -13,6 +13,7 @@ import java.io.Console;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
@@ -97,7 +98,12 @@ public final class CisysAdmin {
     try {
       return new UnixSystem().getUid() == 0;
     } catch (LinkageError e) {
-      return false;
+      // A native build may lack the JAAS library; /proc/self belongs to the effective user.
+      try {
+        return (Integer) Files.getAttribute(Path.of("/proc/self"), "unix:uid") == 0;
+      } catch (IOException | UnsupportedOperationException | IllegalArgumentException f) {
+        return false;
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
 
 # Installing
 
-This is the supported way to run [**cisys**][cisys] on one Linux host. The files are in `deploy/`.
+This is the supported way to run [**cisys**][cisys] on one Linux host, from a release bundle unpacked in `/opt/cisys`.
 
 * The backend runs on the host as a systemd user service of a dedicated `cisys` user, with rootless Podman for the builds.
 * PostgreSQL, [Keycloak][keycloak] in production mode and Caddy run from `deploy/compose.yaml`, as root.
@@ -12,21 +12,23 @@ The builds still run repository code on this host, so only build trusted reposit
 
 ## Requirements
 
-* A Linux host with systemd, JDK 25 as `/usr/bin/java`, Podman, `podman-compose`, Maven, Node.js 24 and Git
-* A Git checkout of cisys: the version and commit that admins see in the footer are read from it at build time
+* A Linux host on `x86_64` or `aarch64` with systemd, Podman, `podman-compose` and `fontconfig`, which the charts in the PDF reports need
 * A DNS name for the host, with ports 80 and 443 reachable for the certificate
 
-## Build
+## Install
 
-From a checkout of the repository, for example in `/opt/cisys/src`:
+Download `cisys-<version>-linux-<arch>.tar.gz` for the host's architecture (`uname -m`) and `SHA256SUMS` from the [releases][releases], then:
 
 ```sh
-make package
+sha256sum --ignore-missing -c SHA256SUMS
 sudo mkdir -p /opt/cisys
-sudo rm -rf /opt/cisys/quarkus-app deploy/frontend
-sudo cp -r target/quarkus-app /opt/cisys/
-cp -r src/frontend/dist deploy/frontend
+sudo tar -xzf cisys-<version>-linux-$(uname -m).tar.gz -C /opt/cisys --strip-components=1
+cd /opt/cisys
 ```
+
+The bundle holds the native binary `bin/cisys`, `bin/cisys-admin`, the frontend in `deploy/frontend` and the rest of `deploy/`. The commands below run in `/opt/cisys`.
+
+To build the bundle from a Git checkout instead, with JDK 25, Maven, Node.js 24 and Podman or Docker, run `make bundle` and unpack `target/cisys-<version>-linux-<arch>.tar.gz` the same way. The **Building** chapter has the details.
 
 ## The cisys user
 
@@ -40,19 +42,19 @@ Lingering keeps the user's systemd manager running, which the service and the bu
 Create the master key as that user:
 
 ```sh
-sudo -iu cisys java -cp '/opt/cisys/quarkus-app/app/*' ai.mnemosyne.cisys.CisysAdmin master-key -g
+sudo -iu cisys /opt/cisys/bin/cisys-admin master-key -g
 ```
 
 ## Configuration
 
 ```sh
-cp deploy/.env.example deploy/.env
-chmod 600 deploy/.env
+sudo cp deploy/.env.example deploy/.env
+sudo chmod 600 deploy/.env
 sudo install -d /etc/cisys
 sudo install -m 640 -g cisys deploy/cisys.env.example /etc/cisys/cisys.env
 ```
 
-Fill in `deploy/.env`, creating each secret with `openssl rand -base64 32`. In `/etc/cisys/cisys.env`, use the same `DB_PASSWORD` and `KEYCLOAK_ADMIN_CLIENT_SECRET`, and replace `ci.example.com` with `CISYS_DOMAIN`. Two settings there must match Caddy:
+Fill in `deploy/.env` with `sudoedit`, creating each secret with `openssl rand -base64 32`. In `/etc/cisys/cisys.env`, use the same `DB_PASSWORD` and `KEYCLOAK_ADMIN_CLIENT_SECRET`, and replace `ci.example.com` with `CISYS_DOMAIN`. Two settings there must match Caddy:
 
 * `QUARKUS_HTTP_PORT` is `8080`, the port the `Caddyfile` proxies `/api` to. Change both together.
 * `QUARKUS_HTTP_HOST_VALIDATION_ALLOWED_HOSTS` is the domain. Caddy passes the browser's `Host` header on, and the backend answers `400` to any other host.
@@ -85,10 +87,42 @@ Open `https://<domain>`, sign in as `admin` with `CISYS_ADMIN_PASSWORD` and choo
 ## Upgrade
 
 1. Back up the databases (see below).
-2. Pull the new version and run `make package`.
-3. Repeat the copy commands under **Build**.
-4. Run `cd deploy && sudo podman-compose restart caddy`. Caddy keeps serving the directory it mounted at start, which the copy replaced.
-5. Run `sudo systemctl --user -M cisys@ restart cisys`. Flyway migrates the database at startup.
+2. Download and check the new bundle (see **Install**).
+3. Run `sudo systemctl --user -M cisys@ stop cisys`.
+4. Run `sudo rm -rf /opt/cisys/bin /opt/cisys/deploy/frontend` and unpack the new bundle as under **Install**. This replaces the files in `deploy/` except `.env`, so keep a copy of any you changed, such as the `Caddyfile`.
+5. Install the unit again, as it may have changed:
+
+   ```sh
+   sudo install -o cisys -g cisys deploy/cisys.service ~cisys/.config/systemd/user/cisys.service
+   sudo systemctl --user -M cisys@ daemon-reload
+   ```
+
+6. Run `cd deploy && sudo podman-compose restart caddy`. Caddy keeps serving the directory it mounted at start, which the unpack replaced.
+7. Run `sudo systemctl --user -M cisys@ start cisys`. Flyway migrates the database at startup.
+
+### From 0.1.0
+
+0.1.0 was installed from a Git checkout, such as `/opt/cisys/src`, with the backend in `/opt/cisys/quarkus-app`. Move it to the bundle once:
+
+1. Back up the databases (see below), from the checkout's `deploy/`.
+2. Stop the backend and the services, keeping their data:
+
+   ```sh
+   sudo systemctl --user -M cisys@ stop cisys
+   cd /opt/cisys/src/deploy && sudo podman-compose down
+   ```
+
+3. Unpack the bundle as under **Install**.
+4. Copy the settings over, and any change you made to the `Caddyfile`:
+
+   ```sh
+   sudo install -m 600 /opt/cisys/src/deploy/.env /opt/cisys/deploy/.env
+   ```
+
+5. Run `sudo rm -rf /opt/cisys/quarkus-app`.
+6. Run `sudo deploy/up.sh`, then install the unit and start the backend as under **Start**.
+
+Both `deploy/` folders give the same compose project name, so PostgreSQL and Keycloak keep their data. `/etc/cisys/cisys.env` and the master key stay where they are. Remove the checkout once cisys runs.
 
 A new PostgreSQL major version (the compose file uses PostgreSQL 19) does not start on the data of the previous one. Dump both databases with the old image first (see **Backup**), remove the old data from the `postgres` volume, start the new image, and restore both dumps with `pg_restore` before starting cisys.
 

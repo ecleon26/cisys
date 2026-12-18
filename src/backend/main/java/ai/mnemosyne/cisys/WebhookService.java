@@ -33,15 +33,14 @@ public final class WebhookService {
   static final String DELIVERY_HEADER = "X-Cisys-Delivery";
   static final String SERVER_RESTART = "server_restart";
 
-  private static final SecureRandom RANDOM = new SecureRandom();
-
   private static final JsonMapper JSON = new JsonMapper();
 
   private WebhookService() {}
 
   static String newSecret() {
     byte[] bytes = new byte[32];
-    RANDOM.nextBytes(bytes);
+    // Not a static field: a native build would store its seed in the image.
+    new SecureRandom().nextBytes(bytes);
     return HexFormat.of().formatHex(bytes);
   }
 

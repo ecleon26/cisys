@@ -41,6 +41,14 @@ build: frontend
 package: build
 	@mvn package -DskipTests
 
+# Builds the native binary in a Mandrel container (podman or docker).
+native:
+	@mvn -B -Pnative package -DskipTests
+
+# Packs the native binary and the frontend into target/cisys-<version>-linux-<arch>.tar.gz.
+bundle: build native
+	@sh contrib/bundle.sh
+
 clean:
 	@mvn clean
 

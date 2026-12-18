@@ -1,0 +1,81 @@
+name: Release
+
+# A tag <version>, such as 0.2.0, matching the pom version builds the native bundles and
+# publishes them as a GitHub release. Run by hand, it builds the bundles as workflow artifacts only.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      HUSKY: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: src/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the pom version $version" >&2
+            exit 1
+          fi
+      - name: Build the bundle
+        run: make bundle
+      - name: Check the binary
+        run: |
+          set -- target/cisys-*-linux-*/bin/cisys-admin
+          status=0
+          "$1" 2> usage.txt || status=$?
+          cat usage.txt
+          [ "$status" -eq 2 ] && grep -q "Usage: cisys-admin" usage.txt
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.runner }}
+          path: target/cisys-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the bundles
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          sha256sum cisys-*.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "cisys $GITHUB_REF_NAME" --generate-notes cisys-*.tar.gz SHA256SUMS

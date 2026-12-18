@@ -62,7 +62,17 @@ The backend tests run against a PostgreSQL container started by Quarkus Dev Serv
 make package
 ```
 
-This builds the backend into `target/quarkus-app` and the frontend into `src/frontend/dist`. Build from a Git checkout: the version and commit shown to admins in the footer come from it. The **Installing** chapter covers running them.
+This builds the backend into `target/quarkus-app` and the frontend into `src/frontend/dist`. Build from a Git checkout: the version and commit shown to admins in the footer come from it.
+
+```sh
+make bundle
+```
+
+This builds the native binary with [Mandrel][mandrel] in a container, so Podman or Docker must be running, and packs it with the frontend and `deploy/` into `target/cisys-<version>-linux-<arch>.tar.gz`. The **Installing** chapter covers installing it.
+
+## Releases
+
+Pushing a tag `<version>`, such as `0.2.0`, that matches the version in `pom.xml` runs `.github/workflows/release.yml`. It builds the bundle on `x86_64` and `aarch64` and publishes both with `SHA256SUMS` as a GitHub release. Run by hand from the **Actions** tab, it builds the bundles as workflow artifacts only.
 
 ## PostgreSQL upgrades
 
@@ -82,6 +92,8 @@ The targets are
 * `checkstyle` - Run the Checkstyle rules in `checkstyle.xml`
 * `build` - Build the frontend
 * `package` - Build the frontend and the backend for an install
+* `native` - Build the native binary
+* `bundle` - Build the frontend and the native binary and pack them for an install
 * `build-info` - Write the version and commit that admins see in the footer to `target/classes/git.properties`; every Maven build does this too
 * `run` - Run the backend and the frontend in development mode, after `build-info`
 * `test` - Run the frontend lint, the formatting check, Checkstyle and the backend test cases
